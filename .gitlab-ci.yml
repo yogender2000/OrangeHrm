@@ -9,6 +9,7 @@ playwright_tests:
     - npm ci
     - npx playwright install --with-deps
     - npm run $env
+    - echo "Value of env is $env"
   artifacts:
     when: always
     paths:
