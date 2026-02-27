@@ -20,7 +20,7 @@ function loadEnvironmentSpecificeVariables():variables {
     if (!env) {
         throw new Error('ENV variable is not defined');
     }
-    console.log(getEnvVariables("QA_URL"))
+    console.log("Url is "+getEnvVariables("QA_URL"))
     console.log(getEnvVariables("QA_VALID_USERNAME"));
     
     switch (env.toLowerCase()) {
