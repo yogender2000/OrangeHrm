@@ -1,5 +1,8 @@
 image: mcr.microsoft.com/playwright:v1.41.2-jammy
 
+variables:
+  ENV_NAME: "qa"   # default value
+
 stages:
   - test
 
@@ -8,8 +11,8 @@ playwright_tests:
   script:
     - npm ci
     - npx playwright install --with-deps
-    - npm run ${envName}
-    - echo "Value of env is ${envName}"
+    - npm run $ENV_NAME
+    - echo "Value of env is $ENV_NAME"
   artifacts:
     when: always
     paths:
