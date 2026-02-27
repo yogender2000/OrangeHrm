@@ -20,12 +20,18 @@ function loadEnvironmentSpecificeVariables():variables {
     if (!env) {
         throw new Error('ENV variable is not defined');
     }
+    console.log(getEnvVariables("QA_URL"))
+    console.log(getEnvVariables("QA_VALID_USERNAME"));
+    
     switch (env.toLowerCase()) {
+
         case "qa":
             return {
+                
                 URL: getEnvVariables("QA_URL"),
                 VALID_USERNAME: getEnvVariables("QA_VALID_USERNAME"),
                 VALID_PASSWORD: getEnvVariables("QA_VALID_PASSWORD"),
+
             };
         case "dev":
             return {
@@ -37,5 +43,6 @@ function loadEnvironmentSpecificeVariables():variables {
             throw new Error(`Unsupported ENV value: ${env}`);
 
     }
+
 }
 export const secrets: variables = loadEnvironmentSpecificeVariables();
