@@ -28,7 +28,7 @@ playwright_tests:
     - if: '$CI_COMMIT_BRANCH  == "develop"'
       when: manual
     - if: '$CI_COMMIT_BRANCH  == "fixtures"'
-      when: always
+      when: manual
 
 pages:
   stage: deploy
@@ -45,10 +45,10 @@ pages:
       when: always
     - if: '$CI_PIPELINE_SOURCE == "main"'
       when: always
-    - if: '$CI_PIPELINE_SOURCE == "develop"'
+    - if: '$CI_COMMIT_BRANCH  == "develop"'
       when: manual
-    - if: '$CI_PIPELINE_SOURCE == "fixtures"'
-      when: always  
+    - if: '$CI_COMMIT_BRANCH  == "fixtures"'
+      when: manual  
   needs:
     - job: "playwright_tests"
     
