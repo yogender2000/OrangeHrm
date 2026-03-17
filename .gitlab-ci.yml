@@ -48,7 +48,7 @@ pages:
     - if: '$CI_COMMIT_BRANCH  == "develop"'
       when: manual
     - if: '$CI_COMMIT_BRANCH  == "fixtures"'
-      when: always  
+      when: manual  
   needs:
     - job: "playwright_tests"
     
