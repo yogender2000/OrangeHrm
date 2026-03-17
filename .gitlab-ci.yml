@@ -27,6 +27,8 @@ playwright_tests:
       when: always
     - if: '$CI_PIPELINE_SOURCE == "develop"'
       when: manual
+    - if: '$CI_PIPELINE_SOURCE == "fixtures"'
+      when: always
 
 pages:
   stage: deploy
@@ -45,7 +47,8 @@ pages:
       when: always
     - if: '$CI_PIPELINE_SOURCE == "develop"'
       when: manual
-      
+    - if: '$CI_PIPELINE_SOURCE == "fixtures"'
+      when: always  
   needs:
     - job: "playwright_tests"
     
