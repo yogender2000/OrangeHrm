@@ -5,6 +5,7 @@ variables:
 
 stages:
   - test
+  - deploy
 
 playwright_tests:
   stage: test
@@ -18,3 +19,33 @@ playwright_tests:
     paths:
       - playwright-report/
       - test-results/
+  
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "main"'
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "develop"'
+      when: manual
+
+pages:
+  stage: deploy
+  script:
+    - echo "publishing aritifacts in gitlab"
+
+  artifacts:
+    paths:
+      - playwright-report/
+      - test-results/
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "main"'
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "develop"'
+      when: manual
+      
+  needs:
+    - job: "playwright_tests"
+    
