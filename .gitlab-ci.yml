@@ -20,15 +20,15 @@ playwright_tests:
       - playwright-report/
       - test-results/
   
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: always
-    - if: '$CI_PIPELINE_SOURCE == "main"'
-      when: always
-    - if: '$CI_PIPELINE_SOURCE == "develop"'
-      when: manual
-    - if: '$CI_PIPELINE_SOURCE == "fixtures"'
-      when: always
+  # rules:
+  #   - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  #     when: always
+  #   - if: '$CI_PIPELINE_SOURCE == "main"'
+  #     when: always
+  #   - if: '$CI_PIPELINE_SOURCE == "develop"'
+  #     when: manual
+  #   - if: '$CI_PIPELINE_SOURCE == "fixtures"'
+  #     when: always
 
 pages:
   stage: deploy
