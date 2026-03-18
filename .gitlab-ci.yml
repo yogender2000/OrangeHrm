@@ -6,6 +6,7 @@ variables:
 stages:
   - test
   - deploy
+  - notify
 
 playwright_tests:
   stage: test
