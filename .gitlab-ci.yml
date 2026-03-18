@@ -1,11 +1,10 @@
 image: mcr.microsoft.com/playwright:v1.41.2-jammy
 
 variables:
-  ENV_NAME: "qa"   # default value
+  ENV_NAME: "qa"
 
 stages:
   - test
-  - deploy
   - notify
 
 playwright_tests:
@@ -14,48 +13,24 @@ playwright_tests:
     - npm ci
     - npx playwright install --with-deps
     - npm run $ENV_NAME
-    - echo "Value of environment is $ENV_NAME"
   artifacts:
     when: always
     paths:
       - playwright-report/
       - test-results/
-  
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: always
-    - if: '$CI_COMMIT_BRANCH  == "main"'
-      when: always
-    - if: '$CI_COMMIT_BRANCH  == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
       when: manual
-    - if: '$CI_COMMIT_BRANCH  == "fixtures"'
-      when: always
 
-pages:
-  stage: deploy
-  script:
-    - echo "publishing aritifacts in gitlab"
-    - apt-get update && apt-get install -y mailutils
-    - |
-      echo "Playwright Test Execution Completed.
-      Report: $CI_PROJECT_URL/-/jobs/$CI_JOB_ID/artifacts/playwright-report/index.html" \
-      | mail -s "Playwright Test Report" yogender682000@gmail.com
-
-  artifacts:
-    paths:
-      - playwright-report/
-      - test-results/
-
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: always
-    - if: '$CI_PIPELINE_SOURCE == "main"'
-      when: always
-    - if: '$CI_COMMIT_BRANCH  == "develop"'
-      when: manual
-    - if: '$CI_COMMIT_BRANCH  == "fixtures"'
-      when: always  
+send_email:
+  stage: notify
   needs:
-    - job: "playwright_tests"
-    
-   
+    - job: playwright_tests
+  script:
+    - npm install nodemailer
+    - node sendMail.js
+  variables:
+    TEST_JOB_ID: $CI_JOB_ID
+  when: always
