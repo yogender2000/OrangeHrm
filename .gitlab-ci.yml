@@ -30,7 +30,7 @@ send_email:
     - job: playwright_tests
   script:
     - npm install nodemailer
-    - node sendMail.js
+    - node sendMail.ts
   variables:
     TEST_JOB_ID: $CI_JOB_ID
   when: always
