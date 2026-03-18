@@ -24,13 +24,13 @@ playwright_tests:
     - if: '$CI_COMMIT_BRANCH == "develop"'
       when: always
 
-send_email:
-  stage: notify
-  needs:
-    - job: playwright_tests
-  script:
-    - npm install nodemailer
-    - node sendMail.ts
-  variables:
-    TEST_JOB_ID: $CI_JOB_ID
-  when: always
+# send_email:
+#   stage: notify
+#   needs:
+#     - job: playwright_tests
+#   script:
+#     - npm install nodemailer
+#     - node sendMail.ts
+#   variables:
+#     TEST_JOB_ID: $CI_JOB_ID
+#   when: always
