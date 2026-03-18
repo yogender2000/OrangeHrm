@@ -52,3 +52,11 @@ pages:
   needs:
     - job: "playwright_tests"
     
+send_email:
+  stage: notify
+  script:
+    - apt-get update && apt-get install -y mailutils
+    - |
+      echo "Playwright Test Execution Completed.
+      Report: $CI_PROJECT_URL/-/jobs/$CI_JOB_ID/artifacts/playwright-report/index.html" \
+      | mail -s "Playwright Test Report" yogender682000@gmail.com
