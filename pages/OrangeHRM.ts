@@ -11,7 +11,7 @@ export class OrangeHRM {
     // verify url upgrade-to-advanced
     async verifyOrangeHRM_url() {
         await test.step('Verify Upgrade URL', async () => {
-            await expect(this.page).toHaveURL("https://www.orangehrm.com/");
+            await expect(this.page).toHaveURL("https://orangehrm.com/");
         })
     }
 }
