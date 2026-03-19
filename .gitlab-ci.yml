@@ -78,5 +78,6 @@ send_email_report:
     - if: '$CI_COMMIT_BRANCH == "fixtures"'
       when: always
   needs:
+    - job: "pages"                    # ensure tests run before email
     - job: "playwright_tests"
   when: always                            # run even if tests fail
