@@ -18,10 +18,12 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.22.0",
     "@openrouter/sdk": "^0.1.27",
+    "archiver": "^7.0.1",
     "cross-env": "^10.1.0",
     "dotenv": "^17.2.3",
     "grok-sdk": "^0.0.1-security",
     "mcp-proxy": "^5.11.2",
+    "nodemailer": "^8.0.3",
     "openai": "^6.9.1"
   }
 }

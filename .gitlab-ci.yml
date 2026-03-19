@@ -6,7 +6,11 @@ variables:
 stages:
   - test
   - deploy
+  - notify        # ← new stage
 
+# ─────────────────────────────────────────────
+# STAGE 1: Run Playwright Tests
+# ─────────────────────────────────────────────
 playwright_tests:
   stage: test
   script:
@@ -19,36 +23,60 @@ playwright_tests:
     paths:
       - playwright-report/
       - test-results/
-  
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
       when: always
-    - if: '$CI_COMMIT_BRANCH  == "main"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
       when: always
-    - if: '$CI_COMMIT_BRANCH  == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
       when: manual
-    - if: '$CI_COMMIT_BRANCH  == "fixtures"'
+    - if: '$CI_COMMIT_BRANCH == "fixtures"'
       when: always
 
+# ─────────────────────────────────────────────
+# STAGE 2: Publish to GitLab Pages
+# ─────────────────────────────────────────────
 pages:
   stage: deploy
   script:
-    - echo "publishing aritifacts in gitlab"
-
+    - mkdir -p public
+    - cp -r playwright-report/* public/   # ← actually copy report to public/
+    - echo "Publishing artifacts in GitLab Pages"
   artifacts:
     paths:
-      - playwright-report/
-      - test-results/
-
+      - public/                           # ← GitLab Pages REQUIRES public/ folder
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
       when: always
-    - if: '$CI_PIPELINE_SOURCE == "main"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
       when: always
-    - if: '$CI_COMMIT_BRANCH  == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
       when: manual
-    - if: '$CI_COMMIT_BRANCH  == "fixtures"'
-      when: always  
+    - if: '$CI_COMMIT_BRANCH == "fixtures"'
+      when: always
   needs:
     - job: "playwright_tests"
-    
+
+# ─────────────────────────────────────────────
+# STAGE 3: Send Email Report
+# ─────────────────────────────────────────────
+send_email_report:
+  stage: notify
+  image: node:20-slim                     # lightweight node image
+  dependencies:
+    - playwright_tests                    # pulls playwright-report/ artifact
+  script:
+    - npm install nodemailer archiver ts-node typescript @types/node @types/nodemailer @types/archiver
+    - npx ts-node send-report.ts
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: always
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: always
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      when: manual
+    - if: '$CI_COMMIT_BRANCH == "fixtures"'
+      when: always
+  needs:
+    - job: "playwright_tests"
+  when: always                            # run even if tests fail
