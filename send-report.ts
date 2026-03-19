@@ -1,26 +1,44 @@
 import nodemailer from "nodemailer";
-import archiver from "archiver";
 import fs from "fs";
-import path from "path";
-import { execSync } from "child_process";
 
-// ─── CI Environment Variables ─────────────────────────────────────────────
+// ─── CI Environment Variables ──────────────────────────────────────────────
 const ENV = {
-  smtpHost:    process.env.SMTP_HOST     || "",
-  smtpPort:    parseInt(process.env.SMTP_PORT || "587"),
-  sender:      process.env.EMAIL_SENDER  || "",
-  password:    process.env.EMAIL_PASSWORD || "",
-  recipients:  process.env.EMAIL_RECIPIENTS || "", // comma-separated
-  pipelineId:  process.env.CI_PIPELINE_ID  || "local",
-  pipelineUrl: process.env.CI_PIPELINE_URL || "",
-  branch:      process.env.CI_COMMIT_BRANCH || "",
-  commitMsg:   process.env.CI_COMMIT_MESSAGE || "",
-  jobStatus:   process.env.CI_JOB_STATUS || "unknown",
-  envName:     process.env.ENV_NAME || "qa",
-  pagesUrl:    process.env.CI_PAGES_URL || "",
+  sender:      process.env.EMAIL_SENDER?.trim()     || "",
+  password:    process.env.EMAIL_PASSWORD?.trim()   || "",
+  recipients:  process.env.EMAIL_RECIPIENTS?.trim() || "",
+  pipelineId:  process.env.CI_PIPELINE_ID           || "local",
+  pipelineUrl: process.env.CI_PIPELINE_URL          || "",
+  branch:      process.env.CI_COMMIT_BRANCH         || "",
+  commitMsg:   process.env.CI_COMMIT_MESSAGE        || "",
+  envName:     process.env.ENV_NAME                 || "qa",
+  pagesUrl:    process.env.CI_PAGES_URL             || "",
 };
 
-// ─── Parse JUnit XML for test summary ────────────────────────────────────
+// ─── Validate Required Env Vars ───────────────────────────────────────────
+function validateEnv(): void {
+  const required: Record<string, string> = {
+    EMAIL_SENDER:     ENV.sender,
+    EMAIL_PASSWORD:   ENV.password,
+    EMAIL_RECIPIENTS: ENV.recipients,
+  };
+  let hasError = false;
+  for (const [key, val] of Object.entries(required)) {
+    if (!val) {
+      console.error(`❌ Missing required variable: ${key}`);
+      hasError = true;
+    }
+  }
+  if (hasError) process.exit(1);
+
+  console.log("📋 Config:");
+  console.log(`   Sender:     ${ENV.sender}`);
+  console.log(`   Recipients: ${ENV.recipients}`);
+  console.log(`   Branch:     ${ENV.branch}`);
+  console.log(`   Pipeline:   ${ENV.pipelineId}`);
+  console.log(`   Password:   ${"*".repeat(ENV.password.length)} (length: ${ENV.password.length})`);
+}
+
+// ─── Parse JUnit XML for test summary ─────────────────────────────────────
 function getTestSummary(): {
   total: number;
   passed: number;
@@ -29,54 +47,34 @@ function getTestSummary(): {
   duration: string;
 } {
   try {
-    const xml = fs.readFileSync("test-results/results.xml", "utf-8");
-    const total    = parseInt(xml.match(/tests="(\d+)"/)?.[1]    || "0");
-    const failed   = parseInt(xml.match(/failures="(\d+)"/)?.[1] || "0");
-    const errors   = parseInt(xml.match(/errors="(\d+)"/)?.[1]   || "0");
-    const skipped  = parseInt(xml.match(/skipped="(\d+)"/)?.[1]  || "0");
-    const time     = parseFloat(xml.match(/time="([\d.]+)"/)?.[1] || "0");
-    const passed   = total - failed - errors - skipped;
-    const mins     = Math.floor(time / 60);
-    const secs     = Math.round(time % 60);
-    return {
-      total,
-      passed,
-      failed: failed + errors,
-      skipped,
-      duration: `${mins}m ${secs}s`,
-    };
+    const xml     = fs.readFileSync("test-results/results.xml", "utf-8");
+    const total   = parseInt(xml.match(/tests="(\d+)"/)?.[1]     || "0");
+    const failed  = parseInt(xml.match(/failures="(\d+)"/)?.[1]  || "0");
+    const errors  = parseInt(xml.match(/errors="(\d+)"/)?.[1]    || "0");
+    const skipped = parseInt(xml.match(/skipped="(\d+)"/)?.[1]   || "0");
+    const time    = parseFloat(xml.match(/time="([\d.]+)"/)?.[1] || "0");
+    const passed  = total - failed - errors - skipped;
+    const mins    = Math.floor(time / 60);
+    const secs    = Math.round(time % 60);
+    return { total, passed, failed: failed + errors, skipped, duration: `${mins}m ${secs}s` };
   } catch {
+    console.warn("⚠️  Could not parse test-results/results.xml — using empty summary");
     return { total: 0, passed: 0, failed: 0, skipped: 0, duration: "N/A" };
   }
 }
 
-// ─── Zip the HTML Report ──────────────────────────────────────────────────
-async function zipReport(sourceDir: string, outPath: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (!fs.existsSync(sourceDir)) {
-      reject(new Error(`Report directory not found: ${sourceDir}`));
-      return;
-    }
-    const output  = fs.createWriteStream(outPath);
-    const archive = archiver("zip", { zlib: { level: 9 } });
-    output.on("close", resolve);
-    archive.on("error", reject);
-    archive.pipe(output);
-    archive.directory(sourceDir, false);
-    archive.finalize();
-  });
-}
-
-// ─── Build HTML Email Body ────────────────────────────────────────────────
+// ─── Build HTML Email Body ─────────────────────────────────────────────────
 function buildEmailBody(summary: ReturnType<typeof getTestSummary>): string {
-  const statusColor  = summary.failed > 0 ? "#E24B4A" : "#639922";
-  const statusLabel  = summary.failed > 0 ? "FAILED" : "PASSED";
-  const passRate     = summary.total > 0
+  const statusColor = summary.failed > 0 ? "#E24B4A" : "#639922";
+  const statusLabel = summary.failed > 0 ? "FAILED"  : "PASSED";
+  const passRate    = summary.total > 0
     ? Math.round((summary.passed / summary.total) * 100)
     : 0;
 
   const pagesLink = ENV.pagesUrl
-    ? `<p><a href="${ENV.pagesUrl}" style="color:#534AB7">View Full HTML Report on GitLab Pages</a></p>`
+    ? `<p><a href="${ENV.pagesUrl}" style="color:#534AB7">
+         View Full Report on GitLab Pages
+       </a></p>`
     : "";
 
   return `
@@ -84,9 +82,7 @@ function buildEmailBody(summary: ReturnType<typeof getTestSummary>): string {
 
     <!-- Header -->
     <div style="background:#534AB7;padding:20px 24px;border-radius:8px 8px 0 0">
-      <h2 style="margin:0;color:#fff;font-size:18px">
-        Playwright Test Report
-      </h2>
+      <h2 style="margin:0;color:#fff;font-size:18px">Playwright Test Report</h2>
       <p style="margin:4px 0 0;color:#CECBF6;font-size:13px">
         Pipeline #${ENV.pipelineId} &nbsp;|&nbsp; Branch: ${ENV.branch} &nbsp;|&nbsp; Env: ${ENV.envName.toUpperCase()}
       </p>
@@ -110,15 +106,15 @@ function buildEmailBody(summary: ReturnType<typeof getTestSummary>): string {
         </tr>
         <tr>
           <td style="padding:10px 12px;font-weight:600;color:#639922">Passed</td>
-          <td style="padding:10px 12px;color:#639922">${summary.passed}</td>
+          <td style="padding:10px 12px;color:#639922"><b>${summary.passed}</b></td>
           <td style="padding:10px 12px;font-weight:600">Pass Rate</td>
-          <td style="padding:10px 12px">${passRate}%</td>
+          <td style="padding:10px 12px"><b>${passRate}%</b></td>
         </tr>
         <tr style="background:#f5f5f5">
           <td style="padding:10px 12px;font-weight:600;color:#E24B4A">Failed</td>
-          <td style="padding:10px 12px;color:#E24B4A">${summary.failed}</td>
+          <td style="padding:10px 12px;color:#E24B4A"><b>${summary.failed}</b></td>
           <td style="padding:10px 12px;font-weight:600;color:#BA7517">Skipped</td>
-          <td style="padding:10px 12px;color:#BA7517">${summary.skipped}</td>
+          <td style="padding:10px 12px;color:#BA7517"><b>${summary.skipped}</b></td>
         </tr>
       </table>
 
@@ -134,7 +130,7 @@ function buildEmailBody(summary: ReturnType<typeof getTestSummary>): string {
           <td>${ENV.branch}</td>
         </tr>
         <tr>
-          <td style="padding:4px 0;font-weight:600">Commit Message</td>
+          <td style="padding:4px 0;font-weight:600">Commit</td>
           <td>${ENV.commitMsg}</td>
         </tr>
         <tr>
@@ -146,63 +142,75 @@ function buildEmailBody(summary: ReturnType<typeof getTestSummary>): string {
       ${pagesLink}
 
       <p style="font-size:12px;color:#999;margin-top:16px">
-        Full HTML report attached as ZIP. Powered by GitLab CI + Playwright.
+        Full HTML report attached. Powered by GitLab CI + Playwright.
       </p>
     </div>
   </div>
   `;
 }
 
-// ─── Send Email ───────────────────────────────────────────────────────────
-async function sendEmail(zipPath: string): Promise<void> {
+// ─── Send Email ────────────────────────────────────────────────────────────
+async function sendEmail(): Promise<void> {
   const summary = getTestSummary();
 
+  // ── Nodemailer transport ──────────────────────────────────────────────
   const transporter = nodemailer.createTransport({
-    host:   ENV.smtpHost,
-    port:   ENV.smtpPort,
-    secure: ENV.smtpPort === 465,
+    service: "gmail",          // handles host/port/TLS automatically for Gmail
     auth: {
       user: ENV.sender,
-      pass: ENV.password,
+      pass: ENV.password,      // must be 16-char App Password — no spaces
     },
   });
 
+  // ── Verify SMTP connection before sending ─────────────────────────────
+  try {
+    await transporter.verify();
+    console.log("✅ Gmail SMTP connection verified");
+  } catch (err: any) {
+    console.error("❌ SMTP verify failed:", err.message);
+    process.exit(1);
+  }
+
+  // ── Read HTML report file ─────────────────────────────────────────────
+  const reportPath = "playwright-report/index.html";
+  const attachments: nodemailer.SendMailOptions["attachments"] = [];
+
+  if (fs.existsSync(reportPath)) {
+    attachments.push({
+      filename:    `playwright-report-${ENV.branch}-${ENV.pipelineId}.html`,
+      content:     fs.readFileSync(reportPath, "utf-8"),
+      contentType: "text/html",   // ← Gmail allows .html, blocks .zip
+    });
+    console.log("📎 Attaching playwright-report/index.html");
+  } else {
+    console.warn("⚠️  playwright-report/index.html not found — sending summary only");
+  }
+
   const statusLabel = summary.failed > 0 ? "FAILED" : "PASSED";
-  const subject = `[${statusLabel}] Playwright Report | Pipeline #${ENV.pipelineId} | ${ENV.branch} | ${ENV.envName.toUpperCase()}`;
 
   await transporter.sendMail({
     from:    `"GitLab CI Playwright" <${ENV.sender}>`,
-    to:      ENV.recipients,           // e.g. "qa@company.com, dev@company.com"
-    subject,
+    to:      ENV.recipients,
+    subject: `[${statusLabel}] Playwright Report | Pipeline #${ENV.pipelineId} | ${ENV.branch} | ${ENV.envName.toUpperCase()}`,
     html:    buildEmailBody(summary),
-    attachments: [
-      {
-        filename: `playwright-report-${ENV.branch}-pipeline-${ENV.pipelineId}.zip`,
-        path:     zipPath,
-      },
-    ],
+    attachments,
   });
 
   console.log(`✅ Email sent to: ${ENV.recipients}`);
-  console.log(`📊 Summary — Total: ${summary.total} | Passed: ${summary.passed} | Failed: ${summary.failed}`);
+  console.log(`📊 Total: ${summary.total} | Passed: ${summary.passed} | Failed: ${summary.failed} | Skipped: ${summary.skipped}`);
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────────
+// ─── Main ──────────────────────────────────────────────────────────────────
 async function main(): Promise<void> {
-  const reportDir = "playwright-report";
-  const zipPath   = "playwright-report.zip";
+  validateEnv();
 
-  if (!fs.existsSync(reportDir)) {
+  if (!fs.existsSync("playwright-report")) {
     console.error("❌ playwright-report/ not found. Did the test job run?");
     process.exit(1);
   }
 
-  console.log("📦 Zipping playwright report...");
-  await zipReport(reportDir, zipPath);
-  console.log(`✅ Zipped: ${zipPath}`);
-
   console.log("📧 Sending email...");
-  await sendEmail(zipPath);
+  await sendEmail();
 }
 
 main().catch((err) => {
